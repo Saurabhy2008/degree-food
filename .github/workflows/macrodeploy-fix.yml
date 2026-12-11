@@ -1,0 +1,32 @@
+name: MacroDeploy Fix
+run-name: "MacroDeploy Fix · PR #${{ inputs.pr }}"
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR number to fix"
+        required: true
+      fix_warnings:
+        description: "Also address warning-level findings (manual fix = on demand, regardless of block_warnings)"
+        required: false
+        default: "true"
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: sakamotolabs/macrodeploy-action@v1
+        with:
+          mode: fix
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          auto_merge: ${{ vars.MACRODEPLOY_AUTO_MERGE }}
+          block_warnings: ${{ vars.MACRODEPLOY_BLOCK_WARNINGS }}
+          fix_warnings: ${{ inputs.fix_warnings }}
+          pr_number: ${{ inputs.pr }}
