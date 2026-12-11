@@ -1,0 +1,27 @@
+name: MacroDeploy Implement
+on:
+  issues:
+    types: [labeled]
+jobs:
+  implement:
+    if: github.event.label.name == 'macrodeploy'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: sakamotolabs/macrodeploy-action@v1
+        with:
+          mode: implement
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          auto_merge: ${{ vars.MACRODEPLOY_AUTO_MERGE }}
+          block_warnings: ${{ vars.MACRODEPLOY_BLOCK_WARNINGS }}
+          issue_number: ${{ github.event.issue.number }}
+          issue_title: ${{ github.event.issue.title }}
+          issue_body: ${{ github.event.issue.body }}

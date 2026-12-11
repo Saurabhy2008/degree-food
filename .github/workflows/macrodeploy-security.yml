@@ -1,0 +1,23 @@
+name: MacroDeploy Security
+on:
+  workflow_dispatch:
+    inputs:
+      skill:
+        description: "Review rubric (passed by MacroDeploy)."
+        required: false
+        default: ""
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: sakamotolabs/macrodeploy-action@v1
+        with:
+          mode: security
+          skill: ${{ inputs.skill }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          model: claude-opus-4-8

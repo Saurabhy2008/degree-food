@@ -1,0 +1,88 @@
+name: MacroDeploy Resolve
+run-name: "MacroDeploy Resolve · PR #${{ inputs.pr }}"
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR number to resolve conflicts for"
+        required: true
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: sakamotolabs/macrodeploy-action@v1
+        with:
+          mode: resolve
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          pr_number: ${{ inputs.pr }}
+      # The agent sometimes outputs typographic/smart quotes (U+201C U+201D) in
+      # structured data files (JSON, YAML) instead of straight ASCII quotes,
+      # which makes them unparseable. Sanitize every such file in the workspace,
+      # validate JSON files, then push a fix commit if anything changed.
+      - name: Sanitize smart quotes in structured files
+        id: sanitize
+        run: |
+          python3 - <<'PYEOF'
+          import os, re, json, sys
+          EXTS = {'.json', '.yaml', '.yml'}
+          fixed = []
+          for root, dirs, files in os.walk('.'):
+            dirs[:] = [d for d in dirs if d not in {'.git', 'node_modules', '__pycache__'}]
+            for name in files:
+              if os.path.splitext(name)[1] not in EXTS:
+                continue
+              path = os.path.join(root, name)
+              try:
+                text = open(path, encoding='utf-8').read()
+              except Exception:
+                continue
+              # U+201C LEFT DOUBLE QUOTATION MARK, U+201D RIGHT DOUBLE QUOTATION MARK
+              # U+2018 LEFT SINGLE QUOTATION MARK, U+2019 RIGHT SINGLE QUOTATION MARK
+              cleaned = re.sub(r'[“”]', '"', text)
+              cleaned = re.sub(r'[‘’]', "'", cleaned)
+              if cleaned != text:
+                open(path, 'w', encoding='utf-8').write(cleaned)
+                fixed.append(path)
+                print(f'Sanitized: {path}')
+          if fixed:
+            print(f'SANITIZED={len(fixed)} file(s)')
+            with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('changed=true\n')
+          PYEOF
+      - name: Validate JSON files
+        run: |
+          node - <<'JSEOF'
+          const fs = require('fs'), path = require('path');
+          const walk = (dir) => {
+            let errs = 0;
+            for (const f of fs.readdirSync(dir)) {
+              const full = path.join(dir, f);
+              const stat = fs.statSync(full);
+              if (stat.isDirectory() && f !== '.git' && f !== 'node_modules') {
+                errs += walk(full);
+              } else if (f.endsWith('.json')) {
+                try { JSON.parse(fs.readFileSync(full, 'utf8')); }
+                catch (e) { console.error(`::error file=${full}::Invalid JSON: ${e.message}`); errs++; }
+              }
+            }
+            return errs;
+          };
+          const errs = walk('.');
+          if (errs) process.exit(1);
+          JSEOF
+      - name: Commit and push sanitized files
+        if: steps.sanitize.outputs.changed == 'true'
+        run: |
+          git config user.name "macrodeploy[bot]"
+          git config user.email "macrodeploy@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: replace smart quotes with straight ASCII quotes in structured files"
+          git push

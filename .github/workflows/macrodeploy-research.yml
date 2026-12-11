@@ -1,0 +1,23 @@
+name: MacroDeploy Research
+on:
+  workflow_dispatch:
+    inputs:
+      question:
+        description: "A question about the repo for the agent to investigate"
+        required: true
+        default: ""
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: sakamotolabs/macrodeploy-action@v1
+        with:
+          mode: research
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          model: claude-opus-4-8
+          question: ${{ inputs.question }}

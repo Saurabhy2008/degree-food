@@ -1,0 +1,43 @@
+name: MacroDeploy QA
+on:
+  workflow_dispatch:
+    inputs:
+      start_command:
+        description: "Command to build & start the app (blank = auto-detect)"
+        required: false
+        default: ""
+      app_port:
+        description: "Port the app listens on"
+        required: false
+        default: "3000"
+      instructions:
+        description: "Specific flows/areas to focus on (optional)"
+        required: false
+        default: ""
+      skill:
+        description: "Review rubric (passed by MacroDeploy)."
+        required: false
+        default: ""
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: sakamotolabs/macrodeploy-action@v1
+        with:
+          mode: qa
+          skill: ${{ inputs.skill }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          start_command: ${{ inputs.start_command }}
+          app_port: ${{ inputs.app_port }}
+          qa_instructions: ${{ inputs.instructions }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-screenshots
+          path: qa-screenshots/
+          if-no-files-found: ignore
